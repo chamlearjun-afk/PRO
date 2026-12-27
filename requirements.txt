@@ -8,5 +8,4 @@ gunicorn==23.0.0
 psycopg[binary]==3.2.4
 python-dotenv==1.0.1
 google-genai==1.7.0
-pytest==8.3.5
 email-validator==2.2.0
