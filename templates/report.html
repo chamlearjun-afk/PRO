@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Repair Intelligence Report — Disruption #{{ report.disruption.id }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-end mb-4">
+    <div>
+        <div class="text-uppercase fw-bold text-primary" style="font-size:0.72rem;letter-spacing:0.08em;">Executive Summary</div>
+        <h2 class="fw-bold mb-1" style="letter-spacing:-0.02em;">Repair Intelligence Report</h2>
+        <p class="text-muted mb-0 small">Factual audit summary for Disruption #{{ report.disruption.id }}</p>
+    </div>
+    <button onclick="window.print()" class="btn btn-outline-secondary btn-sm no-print">
+        <i class="bi bi-printer me-1"></i>Print Report
+    </button>
+</div>
+
+<div class="srq-card p-4 mb-4">
+    <h6 class="fw-bold text-uppercase text-muted small mb-2">1. What Was Disrupted</h6>
+    <p class="mb-1 fw-semibold">"{{ report.disruption.raw_text }}"</p>
+    <p class="mb-0 small text-muted font-mono">
+        Category: {{ report.disruption.disruption_category }} &middot;
+        Date: {{ report.disruption.target_date or '—' }} &middot;
+        Interval: {{ report.disruption.start_time or '?' }}–{{ report.disruption.end_time or '?' }} &middot;
+        Status: {{ report.disruption.status }}
+    </p>
+</div>
+
+<div class="srq-card p-4 mb-4">
+    <h6 class="fw-bold text-uppercase text-muted small mb-2">2. What Was Affected</h6>
+    {% if report.disruption.impact_report and report.disruption.impact_report.directly_affected %}
+        <ul class="mb-0 small">
+            {% for a in report.disruption.impact_report.directly_affected %}
+                <li><strong>{{ a.class_name }} — {{ a.subject_name }} ({{ a.start_time }}–{{ a.end_time }})</strong>: {{ a.reason }}</li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="text-muted small mb-0">No affected timetable entries recorded.</p>
+    {% endif %}
+</div>
+
+<div class="srq-card p-4 mb-4">
+    <h6 class="fw-bold text-uppercase text-muted small mb-2">3. Selected Repair &amp; Alternatives</h6>
+    {% if report.approved_proposal %}
+        <div class="alert alert-success small mb-2">
+            <strong>Approved Option {{ report.approved_proposal.option_rank }}:</strong> {{ report.approved_proposal.explanation }}
+        </div>
+    {% else %}
+        <p class="text-muted small">No repair has been approved for this disruption.</p>
+    {% endif %}
+
+    {% if report.other_proposals %}
+        <div class="fw-semibold small mt-2 mb-1">Other Generated Alternatives</div>
+        <ul class="small mb-0">
+            {% for p in report.other_proposals %}
+                <li>Option {{ p.option_rank }} ({{ p.status }}, Validation: {{ p.validation_status }}): {{ p.explanation }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+</div>
+
+<div class="srq-card p-4">
+    <h6 class="fw-bold text-uppercase text-muted small mb-2">4. Student Notices Issued</h6>
+    {% if report.notices %}
+        <ul class="mb-0 small">
+            {% for n in report.notices %}
+                <li>{{ n.message }}</li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="text-muted small mb-0">No notices issued.</p>
+    {% endif %}
+</div>
+{% endblock %}

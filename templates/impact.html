@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Impact Analysis — Disruption #{{ disruption.id }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-3 gap-2">
+    <div>
+        <div class="text-uppercase fw-bold text-primary" style="font-size:0.72rem;letter-spacing:0.08em;">Disruption #{{ disruption.id }}</div>
+        <h2 class="fw-bold mb-1" style="letter-spacing:-0.02em;">Impact &amp; Data Readiness</h2>
+        <p class="text-muted mb-0 small">
+            <strong>"{{ disruption.raw_text }}"</strong> &middot;
+            Date: <span class="font-mono">{{ disruption.target_date.isoformat() if disruption.target_date else '—' }}</span> &middot;
+            Interval: <span class="font-mono">[{{ disruption.start_time.strftime('%H:%M') if disruption.start_time else '?' }}, {{ disruption.end_time.strftime('%H:%M') if disruption.end_time else '?' }})</span>
+        </p>
+    </div>
+    <span class="srq-pill {% if disruption.status == 'APPROVED' %}srq-pill-emerald{% elif disruption.status in ['NO VALID SOLUTION', 'VALIDATION FAILED'] %}srq-pill-rose{% else %}srq-pill-indigo{% endif %}">
+        {{ disruption.status }}
+    </span>
+</div>
+
+<div class="srq-stepper mb-4">
+    <span class="srq-workflow-step done"><i class="bi bi-check2"></i>1. Received</span>
+    <span class="srq-workflow-step done"><i class="bi bi-check2"></i>2. Understood ({{ disruption.source_mode }})</span>
+    <span class="srq-workflow-step done"><i class="bi bi-check2"></i>3. Impact Analysed</span>
+    <span class="srq-workflow-step {% if disruption.proposals %}done{% else %}active{% endif %}">4. Solve &amp; Validate</span>
+    <span class="srq-workflow-step {% if disruption.status == 'APPROVED' %}done{% endif %}">5. Approval &amp; Notices</span>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="srq-card h-100">
+            <div class="srq-card-header">
+                <h6 class="fw-bold mb-0"><i class="bi bi-clipboard-check me-2 text-primary"></i>Data Readiness Report</h6>
+            </div>
+            <div class="table-responsive">
+                {% if disruption.readiness_report %}
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Check</th><th>Status</th><th>Detail</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for c in disruption.readiness_report.checks %}
+                            <tr>
+                                <td class="fw-semibold small">{{ c.check }}</td>
+                                <td>
+                                    <span class="srq-pill {% if c.status == 'Confirmed' %}srq-pill-emerald{% elif c.status == 'Missing' %}srq-pill-amber{% elif c.status in ['Invalid', 'Conflicting'] %}srq-pill-rose{% else %}srq-pill-slate{% endif %}">
+                                        {{ c.status }}
+                                    </span>
+                                </td>
+                                <td class="small text-muted">{{ c.detail }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="srq-card h-100">
+            <div class="srq-card-header">
+                <h6 class="fw-bold mb-0"><i class="bi bi-diagram-3 me-2 text-primary"></i>Impact Summary</h6>
+            </div>
+            <div class="p-3">
+                {% if disruption.impact_report %}
+                    <div class="row g-3 mb-3">
+                        <div class="col-4">
+                            <div class="border rounded p-3 text-center bg-danger bg-opacity-10">
+                                <div class="fw-bold fs-3 text-danger">{{ disruption.impact_report.total_affected }}</div>
+                                <div class="small fw-semibold text-danger">Affected</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="border rounded p-3 text-center bg-light">
+                                <div class="fw-bold fs-3">{{ disruption.impact_report.affected_classes | length }}</div>
+                                <div class="small fw-semibold text-muted">Classes</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="border rounded p-3 text-center bg-success bg-opacity-10">
+                                <div class="fw-bold fs-3 text-success">{{ disruption.impact_report.unaffected | length }}</div>
+                                <div class="small fw-semibold text-success">Unaffected</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="small mb-1"><strong>Affected Classes:</strong> {{ disruption.impact_report.affected_classes | join(', ') or 'None' }}</div>
+                    <div class="small mb-0"><strong>Affected Subjects:</strong> {{ disruption.impact_report.affected_subjects | join(', ') or 'None' }}</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if disruption.impact_report %}
+<div class="srq-card overflow-hidden mb-4">
+    <div class="srq-card-header">
+        <h6 class="fw-bold mb-0"><i class="bi bi-exclamation-circle me-2 text-danger"></i>Directly Affected Timetable Entries</h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Time</th><th>Class</th><th>Subject</th><th>Teacher</th><th>Room</th><th>Exact Reason</th></tr>
+            </thead>
+            <tbody>
+                {% for item in disruption.impact_report.directly_affected %}
+                    <tr class="table-danger">
+                        <td class="font-mono fw-semibold">{{ item.start_time }}–{{ item.end_time }}</td>
+                        <td><span class="badge bg-dark">{{ item.class_name }}</span></td>
+                        <td class="fw-semibold">{{ item.subject_name }}</td>
+                        <td>{{ item.teacher_name }}</td>
+                        <td>{{ item.room_name }}</td>
+                        <td class="small">{{ item.reason }}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="6" class="text-muted text-center py-3">No lectures are affected by this disruption.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="d-flex flex-wrap gap-2">
+    {% if is_coordinator and disruption.status != 'APPROVED' %}
+        <button id="btnSolve" class="btn btn-primary fw-semibold px-4">
+            <i class="bi bi-gear-wide-connected me-1"></i>Run Constraint Solver &amp; Independent Validator
+        </button>
+    {% endif %}
+    {% if disruption.proposals %}
+        <a href="{{ url_for('repairs.repair_studio', disruption_id=disruption.id) }}" class="btn btn-outline-primary">
+            View Repair Options ({{ disruption.proposals | length }})
+        </a>
+    {% endif %}
+    <a href="{{ url_for('history.intelligence_report', disruption_id=disruption.id) }}" class="btn btn-outline-secondary">
+        Intelligence Report
+    </a>
+</div>
+<div id="solveStatus" class="mt-3"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const btnSolve = document.getElementById('btnSolve');
+if (btnSolve) {
+    btnSolve.addEventListener('click', async () => {
+        btnSolve.disabled = true;
+        document.getElementById('solveStatus').innerHTML = '<div class="alert alert-info py-2"><div class="spinner-border spinner-border-sm me-2"></div>Running deterministic constraint solver and independent validator...</div>';
+        const { ok, data } = await srqFetch('/api/disruptions/{{ disruption.id }}/solve', { method: 'POST' });
+        if (!ok) {
+            document.getElementById('solveStatus').innerHTML = `<div class="alert alert-danger py-2">${data.error || 'Solver error.'}</div>`;
+            btnSolve.disabled = false;
+            return;
+        }
+        window.location.href = '/disruptions/{{ disruption.id }}/repairs';
+    });
+}
+</script>
+{% endblock %}

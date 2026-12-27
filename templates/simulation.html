@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}What-If Simulation — Proposal #{{ proposal.id }}{% endblock %}
+
+{% block content %}
+<div class="srq-card p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-left:4px solid #0ea5e9;background:#f0f9ff;">
+    <div class="small">
+        <strong><i class="bi bi-flask me-1 text-info"></i>Isolated What-If Simulation:</strong>
+        Previewing an in-memory copy. Official timetable records, versions, and student notices are <strong>NOT modified</strong>.
+    </div>
+    <span class="srq-pill srq-pill-cyan">Not Persisted</span>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+    <div>
+        <div class="text-uppercase fw-bold text-primary" style="font-size:0.72rem;letter-spacing:0.08em;">Sandbox Preview</div>
+        <h2 class="fw-bold mb-0" style="letter-spacing:-0.02em;">Simulation — Option {{ proposal.option_rank }} (Disruption #{{ disruption.id }})</h2>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('repairs.repair_studio', disruption_id=disruption.id) }}" class="btn btn-outline-secondary btn-sm">Discard / Back</a>
+        {% if is_coordinator and proposal.status == 'PROPOSED' and not sim.validation.blocks_approval %}
+            <button id="btnApproveFromSim" class="btn btn-success btn-sm fw-semibold">
+                <i class="bi bi-check2-circle me-1"></i>Approve This Repair
+            </button>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="srq-card overflow-hidden h-100">
+            <div class="srq-card-header">
+                <h6 class="fw-bold mb-0">Before (Current Active Timetable)</h6>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light"><tr><th>Time</th><th>Class</th><th>Subject</th><th>Teacher</th><th>Room</th></tr></thead>
+                    <tbody>
+                        {% for r in sim.before %}
+                        <tr>
+                            <td class="font-mono">{{ r.start_time }}–{{ r.end_time }}</td>
+                            <td><span class="badge bg-dark">{{ r.class_name }}</span></td>
+                            <td>{{ r.subject_name }}</td>
+                            <td>{{ r.teacher_name }}</td>
+                            <td>{{ r.room_name }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="srq-card overflow-hidden h-100">
+            <div class="srq-card-header">
+                <h6 class="fw-bold mb-0">After (Simulated Timetable)</h6>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light"><tr><th>Time</th><th>Class</th><th>Subject</th><th>Teacher</th><th>Room</th></tr></thead>
+                    <tbody>
+                        {% for r in sim.after %}
+                        <tr class="{% if r.simulated_change %}table-success{% endif %}">
+                            <td class="font-mono">{{ r.start_time }}–{{ r.end_time }}</td>
+                            <td><span class="badge bg-dark">{{ r.class_name }}</span></td>
+                            <td>{{ r.subject_name }}</td>
+                            <td class="fw-semibold">{{ r.teacher_name }}</td>
+                            <td class="fw-semibold">{{ r.room_name }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="srq-card p-3 d-flex justify-content-between align-items-center">
+    <div>
+        <span class="fw-bold me-2">Simulated Independent Validation:</span>
+        <span class="srq-pill {% if sim.validation.overall_status == 'PASS' %}srq-pill-emerald{% else %}srq-pill-rose{% endif %}">{{ sim.validation.overall_status }}</span>
+    </div>
+    <div class="small text-muted font-mono">
+        PASS: {{ sim.validation.summary.pass_count }} &middot;
+        FAIL: {{ sim.validation.summary.fail_count }} &middot;
+        NOT CONFIGURED: {{ sim.validation.summary.not_configured_count }}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const btn = document.getElementById('btnApproveFromSim');
+if (btn) {
+    btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const { ok, data } = await srqFetch('/api/repairs/{{ proposal.id }}/approve', { method: 'POST' });
+        if (ok) {
+            window.location.href = '/notices?disruption_id={{ disruption.id }}';
+        } else {
+            alert(data.error || 'Approval failed.');
+            btn.disabled = false;
+        }
+    });
+}
+</script>
+{% endblock %}

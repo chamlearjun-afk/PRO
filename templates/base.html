@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{% block title %}{{ app_name }}{% endblock %} — {{ app_name }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+<div class="srq-shell">
+    <!-- Left Operations Sidebar -->
+    <aside class="srq-sidebar no-print" id="srqSidebar">
+        <a class="srq-brand" href="{{ url_for('dashboard.index') }}">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <rect x="2" y="4" width="22" height="22" rx="4.5" stroke="#38bdf8" stroke-width="2.2"/>
+                <line x1="2" y1="11" x2="24" y2="11" stroke="#38bdf8" stroke-width="2"/>
+                <line x1="9" y1="11" x2="9" y2="26" stroke="#818cf8" stroke-width="1.6"/>
+                <line x1="16" y1="11" x2="16" y2="26" stroke="#818cf8" stroke-width="1.6"/>
+                <circle cx="24" cy="23" r="6.5" fill="#10b981" stroke="#0b1120" stroke-width="1.8"/>
+                <path d="M21 23L23.2 25.2L27.2 21.2" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div>
+                <div class="srq-brand-title">SchedResQ</div>
+                <div class="srq-brand-sub">Recovery Intelligence</div>
+            </div>
+        </a>
+
+        <div class="srq-nav-section">Operations</div>
+        <a class="srq-nav-link {% if request.endpoint == 'dashboard.index' %}active{% endif %}" href="{{ url_for('dashboard.index') }}">
+            <i class="bi bi-grid-1x2"></i><span>Command Centre</span>
+        </a>
+        <a class="srq-nav-link {% if request.endpoint and request.endpoint.startswith('disruption.') %}active{% endif %}" href="{{ url_for('disruption.new_disruption') }}">
+            <i class="bi bi-lightning-charge"></i><span>Report Disruption</span>
+        </a>
+        <a class="srq-nav-link {% if request.endpoint == 'timetable.explorer' %}active{% endif %}" href="{{ url_for('timetable.explorer') }}">
+            <i class="bi bi-calendar3-week"></i><span>Timetable Explorer</span>
+        </a>
+
+        <div class="srq-nav-section">Configuration &amp; Output</div>
+        <a class="srq-nav-link {% if request.endpoint == 'resources.index' %}active{% endif %}" href="{{ url_for('resources.index') }}">
+            <i class="bi bi-sliders2"></i><span>Resources &amp; Rules</span>
+        </a>
+        <a class="srq-nav-link {% if request.endpoint == 'notices.index' %}active{% endif %}" href="{{ url_for('notices.index') }}">
+            <i class="bi bi-megaphone"></i><span>Student Notices</span>
+        </a>
+        <a class="srq-nav-link {% if request.endpoint and request.endpoint.startswith('history.') %}active{% endif %}" href="{{ url_for('history.index') }}">
+            <i class="bi bi-clock-history"></i><span>Disruption History</span>
+        </a>
+        <a class="srq-nav-link {% if request.endpoint == 'import_export.index' %}active{% endif %}" href="{{ url_for('import_export.index') }}">
+            <i class="bi bi-file-earmark-arrow-up"></i><span>Import / Export</span>
+        </a>
+
+        <div class="srq-sidebar-footer">
+            {% if is_coordinator %}
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="rounded-circle bg-success d-flex align-items-center justify-content-center text-white" style="width:30px;height:30px;font-size:0.8rem;">
+                            <i class="bi bi-shield-check"></i>
+                        </div>
+                        <div>
+                            <div class="text-white fw-semibold" style="font-size:0.8rem;">Coordinator</div>
+                            <div style="font-size:0.68rem;color:#94a3b8;">Approval Enabled</div>
+                        </div>
+                    </div>
+                    <a href="{{ url_for('dashboard.logout') }}" class="btn btn-sm btn-outline-secondary text-light border-secondary py-0 px-2" title="Logout">
+                        <i class="bi bi-box-arrow-right"></i>
+                    </a>
+                </div>
+            {% else %}
+                <a href="{{ url_for('dashboard.login') }}" class="btn btn-primary btn-sm w-100">
+                    <i class="bi bi-shield-lock me-1"></i>Coordinator Sign In
+                </a>
+            {% endif %}
+        </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="srq-main">
+        <header class="srq-topbar no-print">
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-sm btn-outline-secondary d-lg-none" type="button" onclick="document.getElementById('srqSidebar').classList.toggle('show')">
+                    <i class="bi bi-list"></i>
+                </button>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="srq-pill srq-pill-emerald font-mono">
+                        <i class="bi bi-layers"></i>
+                        Timetable v{{ active_version_number or 1 }} Active
+                    </span>
+                    <span class="srq-pill {% if gemini_configured %}srq-pill-cyan{% else %}srq-pill-slate{% endif %} d-none d-sm-inline-flex">
+                        <i class="bi bi-cpu"></i>
+                        {% if gemini_configured %}Gemini AI + Deterministic Solver{% else %}Deterministic Solver{% endif %}
+                    </span>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <a href="{{ url_for('disruption.new_disruption') }}" class="btn btn-primary btn-sm px-3 fw-semibold">
+                    <i class="bi bi-plus-lg me-1"></i>New Disruption
+                </a>
+            </div>
+        </header>
+
+        <main class="srq-content">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </main>
+
+        <footer class="srq-footer no-print d-flex flex-wrap justify-content-between align-items-center">
+            <div><strong>SchedResQ</strong> &mdash; {{ app_full_name }}</div>
+            <div>AIgnite 2026 &middot; <em>{{ app_tagline }}</em></div>
+        </footer>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}500 Server Error{% endblock %}
+{% block content %}
+<div class="srq-card p-5 text-center">
+    <h1 class="display-5 fw-bold text-danger">500</h1>
+    <p class="lead">An unexpected server error occurred. No official timetable data was altered.</p>
+    <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary">Return to Command Centre</a>
+</div>
+{% endblock %}

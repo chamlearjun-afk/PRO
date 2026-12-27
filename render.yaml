@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: schedresq
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60
+    healthCheckPath: /health
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: schedresq-db
+          property: connectionString
+      - key: COORDINATOR_USERNAME
+        value: coordinator
+      - key: COORDINATOR_PASSWORD
+        generateValue: true
+      - key: INSTITUTION_TIMEZONE
+        value: Asia/Kolkata
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+
+databases:
+  - name: schedresq-db
+    plan: free
+    databaseName: schedresq
+    user: schedresq_user

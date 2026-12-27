@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Resources &amp; Scheduling Rules{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+    <div>
+        <div class="text-uppercase fw-bold text-primary" style="font-size:0.72rem;letter-spacing:0.08em;">Constraint Foundation</div>
+        <h2 class="fw-bold mb-1" style="letter-spacing:-0.02em;">Resources &amp; Availability Configuration</h2>
+        <p class="text-muted mb-0 small">Every repair is derived strictly from verified qualifications, rooms, laboratories, and confirmed availability windows.</p>
+    </div>
+    <span class="srq-pill srq-pill-indigo"><i class="bi bi-database-check"></i>{{ teachers | length }} Teachers &middot; {{ rooms | length }} Rooms</span>
+</div>
+
+{% if missing_items %}
+<div class="srq-card p-3 mb-4" style="border-left:4px solid #f59e0b;background:#fffbeb;">
+    <div class="d-flex align-items-start gap-3">
+        <div class="srq-kpi-icon bg-warning bg-opacity-25 text-warning"><i class="bi bi-exclamation-triangle"></i></div>
+        <div>
+            <h6 class="fw-bold text-dark mb-1">Unconfigured Data Detected ({{ missing_items | length }} items)</h6>
+            <p class="small text-muted mb-2">SchedResQ never assumes an unconfigured teacher is qualified or an unconfigured room is free.</p>
+            <div class="row g-1 small text-dark">
+                {% for item in missing_items %}
+                    <div class="col-md-6"><i class="bi bi-dot text-warning"></i>{{ item }}</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="srq-card overflow-hidden mb-4">
+            <div class="srq-card-header">
+                <h6 class="fw-bold mb-0"><i class="bi bi-award me-2 text-primary"></i>Teacher Subject Qualifications</h6>
+                <span class="srq-pill srq-pill-slate">{{ qualifications | length }} Configured</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Teacher</th><th>Subject</th><th>Status</th><th>Notes</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for q in qualifications %}
+                        <tr>
+                            <td class="fw-semibold">{{ q.teacher.name }}</td>
+                            <td>{{ q.subject.name }}</td>
+                            <td>
+                                <span class="srq-pill {% if q.is_qualified %}srq-pill-emerald{% else %}srq-pill-rose{% endif %}">
+                                    {{ 'Qualified' if q.is_qualified else 'Not Qualified' }}
+                                </span>
+                            </td>
+                            <td class="small text-muted">{{ q.notes or '—' }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-muted py-3">No qualifications configured.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if is_coordinator %}
+            <div class="p-3 bg-light border-top">
+                <form method="POST" action="{{ url_for('resources.add_qualification') }}" class="row g-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="col-md-4">
+                        <select name="teacher_id" class="form-select form-select-sm" required>
+                            <option value="">Select Teacher</option>
+                            {% for t in teachers %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <select name="subject_id" class="form-select form-select-sm" required>
+                            <option value="">Select Subject</option>
+                            {% for s in subjects %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">Confirm Qualification</button>
+                    </div>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="srq-card overflow-hidden">
+            <div class="srq-card-header">
+                <h6 class="fw-bold mb-0"><i class="bi bi-clock me-2 text-primary"></i>Teacher Availability Windows</h6>
+                <span class="srq-pill srq-pill-slate">{{ teacher_avails | length }} Windows</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Teacher</th><th>Interval</th><th>Scope</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for a in teacher_avails %}
+                        <tr>
+                            <td class="fw-semibold">{{ a.teacher.name }}</td>
+                            <td class="font-mono">{{ a.start_time.strftime('%H:%M') }}–{{ a.end_time.strftime('%H:%M') }}</td>
+                            <td class="small text-muted">{{ a.specific_date.isoformat() if a.specific_date else 'All active days' }}</td>
+                            <td>
+                                <span class="srq-pill {% if a.status == 'AVAILABLE' %}srq-pill-emerald{% else %}srq-pill-rose{% endif %}">
+                                    {{ a.status }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if is_coordinator %}
+            <div class="p-3 bg-light border-top">
+                <form method="POST" action="{{ url_for('resources.add_teacher_availability') }}" class="row g-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="col-md-3">
+                        <select name="teacher_id" class="form-select form-select-sm" required>
+                            {% for t in teachers %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2"><input type="text" name="start_time" class="form-control form-control-sm font-mono" placeholder="11:00" required></div>
+                    <div class="col-md-2"><input type="text" name="end_time" class="form-control form-control-sm font-mono" placeholder="13:00" required></div>
+                    <div class="col-md-2">
+                        <select name="status" class="form-select form-select-sm">
+                            <option value="AVAILABLE">AVAILABLE</option>
+                            <option value="BLOCKED">BLOCKED</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3"><button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">Add Window</button></div>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="srq-card overflow-hidden mb-4">
+            <div class="srq-card-header">
+                <h6 class="fw-bold mb-0"><i class="bi bi-building me-2 text-primary"></i>Rooms &amp; Laboratories</h6>
+                <span class="srq-pill srq-pill-slate">{{ rooms | length }} Facilities</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Room</th><th>Type</th><th>Lab Specialization</th><th>Capacity</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for r in rooms %}
+                        <tr>
+                            <td class="fw-semibold">{{ r.name }}</td>
+                            <td><span class="srq-pill {% if r.room_type == 'LAB' %}srq-pill-cyan{% else %}srq-pill-indigo{% endif %}">{{ r.room_type }}</span></td>
+                            <td class="small">{{ r.lab_type or '—' }}</td>
+                            <td class="small {% if r.capacity is none %}text-muted{% else %}font-mono fw-semibold{% endif %}">
+                                {{ r.capacity if r.capacity is not none else 'Not configured' }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="srq-card overflow-hidden">
+            <div class="srq-card-header">
+                <h6 class="fw-bold mb-0"><i class="bi bi-door-open me-2 text-primary"></i>Room Availability Windows</h6>
+                <span class="srq-pill srq-pill-slate">{{ room_avails | length }} Windows</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Room</th><th>Interval</th><th>Scope</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for a in room_avails %}
+                        <tr>
+                            <td class="fw-semibold">{{ a.room.name }}</td>
+                            <td class="font-mono">{{ a.start_time.strftime('%H:%M') }}–{{ a.end_time.strftime('%H:%M') }}</td>
+                            <td class="small text-muted">{{ a.specific_date.isoformat() if a.specific_date else 'All active days' }}</td>
+                            <td>
+                                <span class="srq-pill {% if a.status == 'AVAILABLE' %}srq-pill-emerald{% else %}srq-pill-rose{% endif %}">
+                                    {{ a.status }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if is_coordinator %}
+            <div class="p-3 bg-light border-top">
+                <form method="POST" action="{{ url_for('resources.add_room_availability') }}" class="row g-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="col-md-3">
+                        <select name="room_id" class="form-select form-select-sm" required>
+                            {% for r in rooms %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2"><input type="text" name="start_time" class="form-control form-control-sm font-mono" placeholder="10:00" required></div>
+                    <div class="col-md-2"><input type="text" name="end_time" class="form-control form-control-sm font-mono" placeholder="13:00" required></div>
+                    <div class="col-md-2">
+                        <select name="status" class="form-select form-select-sm">
+                            <option value="AVAILABLE">AVAILABLE</option>
+                            <option value="BLOCKED">BLOCKED</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3"><button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">Add Window</button></div>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

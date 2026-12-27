@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Student Notice Centre{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+    <div>
+        <div class="text-uppercase fw-bold text-primary" style="font-size:0.72rem;letter-spacing:0.08em;">Class Communications</div>
+        <h2 class="fw-bold mb-1" style="letter-spacing:-0.02em;">Student Notice Centre</h2>
+        <p class="text-muted mb-0 small">Verified notices generated strictly after coordinator approval of a timetable version.</p>
+    </div>
+    <button onclick="window.print()" class="btn btn-outline-secondary btn-sm no-print">
+        <i class="bi bi-printer me-1"></i>Print Notice Sheet
+    </button>
+</div>
+
+<div class="srq-card p-3 mb-4 no-print">
+    <form method="GET" class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold text-muted mb-1">Filter by Class</label>
+            <select name="class_id" class="form-select form-select-sm">
+                <option value="">All Classes</option>
+                {% for c in classes %}
+                    <option value="{{ c.id }}" {% if request.args.get('class_id', type=int) == c.id %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold text-muted mb-1">Filter by Disruption</label>
+            <select name="disruption_id" class="form-select form-select-sm">
+                <option value="">All Disruptions</option>
+                {% for d in disruptions %}
+                    <option value="{{ d.id }}" {% if request.args.get('disruption_id', type=int) == d.id %}selected{% endif %}>#{{ d.id }} — {{ d.raw_text[:60] }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm w-100">Apply Filter</button>
+            <a href="{{ url_for('notices.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+        </div>
+    </form>
+</div>
+
+{% for n in notices %}
+<div class="srq-card overflow-hidden mb-3">
+    <div class="srq-card-header">
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-dark">{{ n.class_group.name }}</span>
+            <span class="srq-pill srq-pill-emerald"><i class="bi bi-check2-circle"></i>{{ n.approval_status }}</span>
+            <span class="srq-pill srq-pill-indigo font-mono">v{{ n.version.version_number }}</span>
+        </div>
+        <button class="btn btn-outline-primary btn-sm no-print" onclick="copyTextToClipboard(`{{ n.message | replace('`', '') }}`, this)">
+            <i class="bi bi-clipboard me-1"></i>Copy Notice
+        </button>
+    </div>
+    <div class="p-3">
+        <p class="fw-semibold text-dark mb-2">{{ n.message }}</p>
+        <div class="row g-2 small text-muted">
+            <div class="col-md-3"><strong>Date:</strong> <span class="font-mono">{{ n.target_date.isoformat() if n.target_date else 'Scheduled' }}</span></div>
+            <div class="col-md-3"><strong>Subject &amp; Time:</strong> {{ n.subject_name }} (<span class="font-mono">{{ n.lecture_time }}</span>)</div>
+            <div class="col-md-3"><strong>Teacher:</strong> {{ n.previous_teacher }} → <strong>{{ n.new_teacher }}</strong></div>
+            <div class="col-md-3"><strong>Room:</strong> {{ n.previous_room }} → <strong>{{ n.new_room }}</strong></div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="srq-card p-5 text-center text-muted">
+    <i class="bi bi-megaphone fs-2 d-block mb-2 text-secondary"></i>
+    No approved student notices generated yet. Notices appear only after a coordinator approves a repair proposal.
+</div>
+{% endfor %}
+{% endblock %}

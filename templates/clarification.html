@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Clarification Required — Disruption #{{ disruption.id }}{% endblock %}
+
+{% block content %}
+<div class="srq-card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="fw-bold mb-0">Clarification Required</h3>
+        <span class="badge bg-warning text-dark">{{ disruption.status }}</span>
+    </div>
+    <p class="mb-2"><strong>Original Request:</strong> {{ disruption.raw_text }}</p>
+    <div class="alert alert-warning">
+        {{ disruption.clarification_prompt }}
+    </div>
+
+    <form method="POST" action="{{ url_for('disruption.clarify_disruption', disruption_id=disruption.id) }}" class="row g-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-md-4">
+            <label class="form-label fw-semibold">Confirm Applicable Date</label>
+            <input type="date" name="confirmed_date" class="form-control" value="{{ disruption.target_date.isoformat() if disruption.target_date else '' }}" required>
+        </div>
+        {% if ambiguities %}
+            <div class="col-md-8">
+                <label class="form-label fw-semibold">Select Exact Affected Resource(s)</label>
+                <div class="row g-2">
+                    {% for amb in ambiguities %}
+                        {% for cand in amb.candidates %}
+                            <div class="col-auto">
+                                <div class="form-check border rounded px-3 py-2">
+                                    {% if cand.type == 'TEACHER' %}
+                                        <input class="form-check-input" type="checkbox" name="teacher_ids" value="{{ cand.id }}" id="t_{{ cand.id }}">
+                                        <label class="form-check-label" for="t_{{ cand.id }}">Teacher: {{ cand.name }}</label>
+                                    {% else %}
+                                        <input class="form-check-input" type="checkbox" name="room_ids" value="{{ cand.id }}" id="r_{{ cand.id }}">
+                                        <label class="form-check-label" for="r_{{ cand.id }}">Room/Lab: {{ cand.name }}</label>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+        <div class="col-12">
+            {% if is_coordinator %}
+                <button type="submit" class="btn btn-primary">Confirm &amp; Run Impact Analysis</button>
+            {% else %}
+                <a href="{{ url_for('dashboard.login', next=url_for('disruption.view_disruption', disruption_id=disruption.id)) }}" class="btn btn-warning fw-semibold">
+                    <i class="bi bi-shield-lock me-1"></i>Sign In as Coordinator to Confirm
+                </a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+{% endblock %}

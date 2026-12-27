@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Independent Validation Centre — Proposal #{{ proposal.id }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+    <div>
+        <div class="text-uppercase fw-bold text-primary" style="font-size:0.72rem;letter-spacing:0.08em;">Independent Verification</div>
+        <h2 class="fw-bold mb-1" style="letter-spacing:-0.02em;">Independent Validation Centre</h2>
+        <p class="text-muted mb-0 small">Complete-timetable constraint audit for Proposal #{{ proposal.id }} (Option {{ proposal.option_rank }}).</p>
+    </div>
+    <div class="d-flex gap-2 no-print">
+        <button onclick="window.print()" class="btn btn-outline-secondary btn-sm"><i class="bi bi-printer me-1"></i>Print Report</button>
+        <a href="{{ url_for('repairs.repair_studio', disruption_id=disruption.id) }}" class="btn btn-outline-primary btn-sm">Back to Repair Studio</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="srq-kpi">
+            <div>
+                <div class="srq-kpi-label">Overall Status</div>
+                <div class="srq-kpi-value {% if report.overall_status == 'PASS' %}text-success{% else %}text-danger{% endif %}">{{ report.overall_status }}</div>
+            </div>
+            <div class="srq-kpi-icon {% if report.overall_status == 'PASS' %}bg-success bg-opacity-10 text-success{% else %}bg-danger bg-opacity-10 text-danger{% endif %}">
+                <i class="bi bi-shield-check"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="srq-kpi">
+            <div>
+                <div class="srq-kpi-label">Checks Passed</div>
+                <div class="srq-kpi-value text-success">{{ report.summary.pass_count }}</div>
+            </div>
+            <div class="srq-kpi-icon bg-success bg-opacity-10 text-success"><i class="bi bi-check2-all"></i></div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="srq-kpi">
+            <div>
+                <div class="srq-kpi-label">Failures / Blocking</div>
+                <div class="srq-kpi-value text-danger">{{ report.summary.fail_count }} / {{ report.summary.blocking_count }}</div>
+            </div>
+            <div class="srq-kpi-icon bg-danger bg-opacity-10 text-danger"><i class="bi bi-x-octagon"></i></div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="srq-kpi">
+            <div>
+                <div class="srq-kpi-label">Not Configured</div>
+                <div class="srq-kpi-value text-warning">{{ report.summary.not_configured_count }}</div>
+            </div>
+            <div class="srq-kpi-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-question-circle"></i></div>
+        </div>
+    </div>
+</div>
+
+{% if report.baseline_conflicts %}
+<div class="srq-card p-3 mb-4" style="border-left:4px solid #f59e0b;background:#fffbeb;">
+    <h6 class="fw-bold mb-1">Pre-Existing Baseline Conflicts (Reported Separately)</h6>
+    <ul class="mb-0 small">
+        {% for b in report.baseline_conflicts %}
+            <li><strong>{{ b.check_name }}</strong> ({{ b.affected_resource }}): {{ b.explanation }}</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<div class="srq-card overflow-hidden">
+    <div class="srq-card-header">
+        <h6 class="fw-bold mb-0"><i class="bi bi-list-check me-2 text-primary"></i>Constraint Audit Matrix</h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Check</th><th>Result</th><th>Affected Resource</th><th>Relevant Lecture</th><th>Explanation</th><th>Blocks Approval</th></tr>
+            </thead>
+            <tbody>
+                {% for f in report.findings %}
+                <tr>
+                    <td class="fw-semibold">{{ f.check_name }}</td>
+                    <td>
+                        <span class="srq-pill {% if f.result == 'PASS' %}srq-pill-emerald{% elif f.result == 'FAIL' %}srq-pill-rose{% else %}srq-pill-amber{% endif %}">
+                            {{ f.result }}
+                        </span>
+                    </td>
+                    <td class="fw-semibold">{{ f.affected_resource }}</td>
+                    <td class="small">{{ f.relevant_lecture }}</td>
+                    <td class="small text-muted">{{ f.explanation }}</td>
+                    <td class="font-mono small">{{ 'YES' if f.blocks_approval else 'NO' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

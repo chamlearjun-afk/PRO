@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Disruption History{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+    <div>
+        <div class="text-uppercase fw-bold text-primary" style="font-size:0.72rem;letter-spacing:0.08em;">Audit &amp; Lineage</div>
+        <h2 class="fw-bold mb-1" style="letter-spacing:-0.02em;">Disruption &amp; Repair History</h2>
+        <p class="text-muted mb-0 small">Complete chronological record of disruptions, solver outcomes, approvals, and intelligence reports.</p>
+    </div>
+    <a href="{{ url_for('import_export.api_export_history') }}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-download me-1"></i>Export History CSV
+    </a>
+</div>
+
+<div class="srq-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>ID</th><th>Request</th><th>Date / Interval</th><th>Parser</th><th>Status</th><th>Proposals</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                {% set d = item.disruption %}
+                <tr>
+                    <td class="font-mono fw-bold">#{{ d.id }}</td>
+                    <td class="fw-semibold">{{ d.raw_text }}</td>
+                    <td class="small font-mono">{{ d.target_date or '—' }} {% if d.start_time %}({{ d.start_time }}–{{ d.end_time }}){% endif %}</td>
+                    <td><span class="srq-pill srq-pill-slate">{{ d.source_mode }}</span></td>
+                    <td>
+                        <span class="srq-pill {% if d.status == 'APPROVED' %}srq-pill-emerald{% elif d.status in ['NO VALID SOLUTION', 'VALIDATION FAILED'] %}srq-pill-rose{% elif d.status == 'CLARIFICATION REQUIRED' %}srq-pill-amber{% else %}srq-pill-indigo{% endif %}">
+                            {{ d.status }}
+                        </span>
+                    </td>
+                    <td class="font-mono">{{ item.proposals_count }}</td>
+                    <td class="d-flex gap-1">
+                        <a href="{{ url_for('disruption.view_disruption', disruption_id=d.id) }}" class="btn btn-outline-primary btn-sm">Open</a>
+                        <a href="{{ url_for('history.intelligence_report', disruption_id=d.id) }}" class="btn btn-outline-secondary btn-sm">Report</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No disruptions recorded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

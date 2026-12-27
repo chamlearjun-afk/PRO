@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Natural-Language Disruption Console{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <div class="text-uppercase fw-bold text-primary" style="font-size:0.72rem;letter-spacing:0.08em;">AI &amp; Deterministic Parsing</div>
+    <h2 class="fw-bold mb-1" style="letter-spacing:-0.02em;">Natural-Language Disruption Console</h2>
+    <p class="text-muted mb-0 small">Describe any teacher, room, or lab disruption in plain English. SchedResQ extracts structured parameters and verifies them before solving.</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="srq-card p-4">
+            <div class="mb-3">
+                <label for="rawText" class="form-label fw-semibold">Disruption Description</label>
+                <textarea id="rawText" class="form-control form-control-lg fs-6" rows="3" placeholder="e.g., Patil sir is on leave after 11."></textarea>
+            </div>
+
+            <div class="mb-4">
+                <div class="small fw-semibold text-muted mb-2">Quick Scenarios (Click to Populate)</div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm example-chip">Patil sir is on leave after 11.</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm example-chip">Patil sir won't be available after 11 AM today.</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm example-chip">Room 302 is unavailable from 11 to 13 today.</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm example-chip">Lab 2 is unavailable from 10 to 12 today.</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm example-chip">The laboratory is closed today.</button>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label for="confirmedDate" class="form-label fw-semibold small">Applicable Date <span class="text-muted fw-normal">(Required if not stated in text)</span></label>
+                    <input type="date" id="confirmedDate" class="form-control">
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+                <button id="btnPreview" class="btn btn-outline-primary px-3">
+                    <i class="bi bi-cpu me-1"></i>Interpret Request
+                </button>
+                <button id="btnSubmit" class="btn btn-primary px-4 fw-semibold" {% if not is_coordinator %}disabled title="Coordinator login required"{% endif %}>
+                    <i class="bi bi-arrow-right-circle me-1"></i>Run Impact &amp; Readiness Analysis
+                </button>
+            </div>
+            {% if not is_coordinator %}
+                <div class="alert alert-warning mt-3 mb-0 py-2 small d-flex align-items-center justify-content-between">
+                    <span><i class="bi bi-shield-lock me-1"></i>Coordinator sign-in is required to create disruptions and run repairs.</span>
+                    <a href="{{ url_for('dashboard.login', next=request.path) }}" class="btn btn-warning btn-sm fw-semibold">Sign In</a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="srq-card h-100">
+            <div class="srq-card-header">
+                <h6 class="fw-bold mb-0"><i class="bi bi-braces me-2 text-primary"></i>Structured Interpretation</h6>
+                <span class="srq-pill srq-pill-slate">Live Preview</span>
+            </div>
+            <div id="parsePreviewBox" class="p-4 text-muted small">
+                <div class="text-center py-4">
+                    <i class="bi bi-terminal fs-2 d-block mb-2 text-secondary"></i>
+                    Click <strong>Interpret Request</strong> to inspect extracted entities, half-open time interval, parser mode, and any required clarifications.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.example-chip').forEach(el => {
+    el.addEventListener('click', (e) => {
+        e.preventDefault();
+        document.getElementById('rawText').value = el.textContent.trim();
+    });
+});
+
+document.getElementById('btnPreview').addEventListener('click', async () => {
+    const raw_text = document.getElementById('rawText').value.trim();
+    const confirmed_date = document.getElementById('confirmedDate').value.trim();
+    const box = document.getElementById('parsePreviewBox');
+    if (!raw_text) {
+        box.innerHTML = '<div class="alert alert-warning py-2">Please enter a disruption description first.</div>';
+        return;
+    }
+    box.innerHTML = '<div class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Interpreting...</div>';
+    const { ok, data } = await srqFetch('/api/disruptions/parse', {
+        method: 'POST',
+        body: JSON.stringify({ raw_text, confirmed_date: confirmed_date || null })
+    });
+    if (!ok) {
+        box.innerHTML = `<div class="alert alert-danger py-2">${data.error || 'Parse failed.'}</div>`;
+        return;
+    }
+    const p = data.parsed;
+    const v = data.validation;
+    const modeBadge = data.source_mode === 'GEMINI'
+        ? '<span class="srq-pill srq-pill-cyan">Gemini AI</span>'
+        : '<span class="srq-pill srq-pill-slate">Deterministic Fallback</span>';
+
+    let html = `
+        <div class="p-2 bg-light rounded border mb-3">
+            <div class="text-uppercase text-muted fw-bold" style="font-size:0.68rem;">Original Input</div>
+            <div class="fw-semibold text-dark">"${data.raw_text}"</div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            ${modeBadge}
+            <span class="font-mono small text-muted">NL Confidence: ${Math.round((p.confidence || 0)*100)}%</span>
+        </div>
+        <table class="table table-sm table-bordered mb-3">
+            <tr><th class="bg-light" style="width:130px;">Category</th><td class="font-mono">${p.disruption_category}</td></tr>
+            <tr><th class="bg-light">Resource(s)</th><td class="fw-semibold">${(p.resource_names || []).join(', ') || 'None'}</td></tr>
+            <tr><th class="bg-light">Target Date</th><td>${v.target_date ? `<span class="font-mono fw-semibold">${v.target_date}</span>` : '<span class="text-danger fw-semibold">Missing (Confirm Date)</span>'}</td></tr>
+            <tr><th class="bg-light">Half-Open Interval</th><td class="font-mono">[${v.start_time || '?'}, ${v.end_time || '?'})</td></tr>
+            <tr><th class="bg-light">Full Day</th><td>${p.is_full_day ? 'Yes' : 'No'}</td></tr>
+        </table>
+    `;
+    if (v.clarifications.length || v.errors.length) {
+        html += `<div class="alert alert-warning py-2 mb-0"><strong>Verification Required:</strong><ul class="mb-0 ps-3">${
+            v.errors.concat(v.clarifications).map(m => `<li>${m}</li>`).join('')
+        }</ul></div>`;
+    } else {
+        html += `<div class="alert alert-success py-2 mb-0"><i class="bi bi-check-circle me-1"></i>Interpretation verified. Ready for Impact Analysis.</div>`;
+    }
+    box.innerHTML = html;
+});
+
+document.getElementById('btnSubmit').addEventListener('click', async () => {
+    const raw_text = document.getElementById('rawText').value.trim();
+    const confirmed_date = document.getElementById('confirmedDate').value.trim();
+    const box = document.getElementById('parsePreviewBox');
+    if (!raw_text) {
+        box.innerHTML = '<div class="alert alert-warning py-2">Please enter a disruption description first.</div>';
+        return;
+    }
+    const { ok, data } = await srqFetch('/api/disruptions', {
+        method: 'POST',
+        body: JSON.stringify({ raw_text, confirmed_date: confirmed_date || null })
+    });
+    if (!ok) {
+        box.innerHTML = `<div class="alert alert-danger py-2">${data.error || 'Submission failed.'}</div>`;
+        return;
+    }
+    window.location.href = `/disruptions/${data.disruption.id}`;
+});
+</script>
+{% endblock %}

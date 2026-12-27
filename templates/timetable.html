@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}Smart Timetable Explorer{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+    <div>
+        <div class="text-uppercase fw-bold text-primary" style="font-size:0.72rem;letter-spacing:0.08em;">Schedule Intelligence</div>
+        <h2 class="fw-bold mb-1" style="letter-spacing:-0.02em;">Smart Timetable Explorer</h2>
+        <p class="text-muted mb-0 small">
+            {% if selected_version %}
+                Viewing <strong class="font-mono">v{{ selected_version.version_number }}</strong> — {{ selected_version.description }}
+                {% if selected_version.is_active %}<span class="srq-pill srq-pill-emerald ms-1">Active Official</span>{% endif %}
+            {% else %}
+                No timetable version found.
+            {% endif %}
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-primary" id="btnGridMode"><i class="bi bi-grid-3x3-gap me-1"></i>Matrix View</button>
+            <button type="button" class="btn btn-outline-primary" id="btnListMode"><i class="bi bi-list-ul me-1"></i>List View</button>
+        </div>
+        <a href="{{ url_for('import_export.api_export_timetable', version_id=selected_version.id if selected_version else None) }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-download me-1"></i>Export CSV
+        </a>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="srq-card p-3 mb-4">
+    <form method="GET" class="row g-2 align-items-end">
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Version</label>
+            <select name="version_id" class="form-select form-select-sm">
+                {% for v in versions %}
+                    <option value="{{ v.id }}" {% if selected_version and v.id == selected_version.id %}selected{% endif %}>
+                        v{{ v.version_number }} {% if v.is_active %}(Active){% endif %}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Class</label>
+            <select name="class_id" class="form-select form-select-sm">
+                <option value="">All Classes</option>
+                {% for c in classes %}
+                    <option value="{{ c.id }}" {% if request.args.get('class_id', type=int) == c.id %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Teacher</label>
+            <select name="teacher_id" class="form-select form-select-sm">
+                <option value="">All Teachers</option>
+                {% for t in teachers %}
+                    <option value="{{ t.id }}" {% if request.args.get('teacher_id', type=int) == t.id %}selected{% endif %}>{{ t.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Room / Lab</label>
+            <select name="room_id" class="form-select form-select-sm">
+                <option value="">All Rooms</option>
+                {% for r in rooms %}
+                    <option value="{{ r.id }}" {% if request.args.get('room_id', type=int) == r.id %}selected{% endif %}>{{ r.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Subject</label>
+            <select name="subject_id" class="form-select form-select-sm">
+                <option value="">All Subjects</option>
+                {% for s in subjects %}
+                    <option value="{{ s.id }}" {% if request.args.get('subject_id', type=int) == s.id %}selected{% endif %}>{{ s.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm w-100">Apply</button>
+            <a href="{{ url_for('timetable.explorer') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+        </div>
+    </form>
+</div>
+
+<!-- Visual Matrix Grid -->
+<div id="gridView" class="srq-card overflow-hidden mb-4">
+    <div class="table-responsive">
+        <table class="table table-bordered srq-matrix-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th style="width:140px;">Time Slot</th>
+                    {% for c in classes %}
+                        <th><i class="bi bi-people me-1"></i>{{ c.name }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for st, et in time_slots %}
+                <tr>
+                    <td class="font-mono fw-bold text-dark bg-light">{{ st }}–{{ et }}</td>
+                    {% for c in classes %}
+                        <td class="p-2" style="vertical-align:top;">
+                            {% for e in entries %}
+                                {% if e.class_group_id == c.id and e.start_time.strftime('%H:%M') == st and e.end_time.strftime('%H:%M') == et %}
+                                    <div class="srq-slot-card mb-1 {% if e.is_modified_by_repair %}is-repaired{% elif e.session_type == 'LAB' %}is-lab{% endif %}"
+                                         data-bs-toggle="modal" data-bs-target="#lectureModal"
+                                         onclick="showLectureDetail('{{ e.class_group.name }}', '{{ e.subject.name }}', '{{ e.session_type }}', '{{ e.teacher.name }}', '{{ e.room.name }}', '{{ e.room.room_type }}', '{{ st }}–{{ et }}', {{ 'true' if e.is_modified_by_repair else 'false' }})">
+                                        <div class="d-flex justify-content-between align-items-start mb-1">
+                                            <span class="fw-bold small text-dark">{{ e.subject.name }}</span>
+                                            <span class="srq-pill {% if e.session_type == 'LAB' %}srq-pill-cyan{% else %}srq-pill-indigo{% endif %}" style="font-size:0.65rem;padding:0.1rem 0.45rem;">{{ e.session_type }}</span>
+                                        </div>
+                                        <div class="small text-muted"><i class="bi bi-person me-1"></i>{{ e.teacher.name }}</div>
+                                        <div class="small text-muted d-flex justify-content-between align-items-center">
+                                            <span><i class="bi bi-geo-alt me-1"></i>{{ e.room.name }}</span>
+                                            {% if e.is_modified_by_repair %}
+                                                <span class="srq-pill srq-pill-emerald" style="font-size:0.62rem;padding:0.08rem 0.4rem;">Repaired</span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+                        </td>
+                    {% endfor %}
+                </tr>
+                {% else %}
+                <tr><td colspan="{{ (classes | length) + 1 }}" class="text-center text-muted py-4">No timetable entries match the selected filters.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Detailed List View -->
+<div id="listView" class="srq-card overflow-hidden d-none">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Time</th><th>Class</th><th>Subject</th><th>Type</th><th>Teacher</th><th>Room</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+                {% for e in entries %}
+                    <tr>
+                        <td class="font-mono fw-semibold">{{ e.start_time.strftime('%H:%M') }}–{{ e.end_time.strftime('%H:%M') }}</td>
+                        <td><span class="badge bg-dark">{{ e.class_group.name }}</span></td>
+                        <td class="fw-semibold">{{ e.subject.name }}</td>
+                        <td><span class="srq-pill {% if e.session_type == 'LAB' %}srq-pill-cyan{% else %}srq-pill-indigo{% endif %}">{{ e.session_type }}</span></td>
+                        <td>{{ e.teacher.name }}</td>
+                        <td>{{ e.room.name }} <small class="text-muted">({{ e.room.room_type }})</small></td>
+                        <td>
+                            {% if e.is_modified_by_repair %}
+                                <span class="srq-pill srq-pill-emerald"><i class="bi bi-check-circle"></i>Approved Repair</span>
+                            {% else %}
+                                <span class="srq-pill srq-pill-slate">Baseline</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Lecture Detail Modal -->
+<div class="modal fade" id="lectureModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold" id="modalTitle">Lecture Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <table class="table table-sm table-borderless mb-0">
+                    <tr><th class="text-muted" style="width:130px;">Class</th><td id="mClass" class="fw-semibold"></td></tr>
+                    <tr><th class="text-muted">Subject</th><td id="mSubject" class="fw-semibold"></td></tr>
+                    <tr><th class="text-muted">Session Type</th><td id="mType"></td></tr>
+                    <tr><th class="text-muted">Time Slot</th><td id="mTime" class="font-mono"></td></tr>
+                    <tr><th class="text-muted">Teacher</th><td id="mTeacher"></td></tr>
+                    <tr><th class="text-muted">Room / Lab</th><td id="mRoom"></td></tr>
+                    <tr><th class="text-muted">Origin</th><td id="mOrigin"></td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const gridView = document.getElementById('gridView');
+const listView = document.getElementById('listView');
+const btnGrid = document.getElementById('btnGridMode');
+const btnList = document.getElementById('btnListMode');
+
+btnGrid.addEventListener('click', () => {
+    gridView.classList.remove('d-none');
+    listView.classList.add('d-none');
+    btnGrid.classList.replace('btn-outline-primary', 'btn-primary');
+    btnList.classList.replace('btn-primary', 'btn-outline-primary');
+});
+btnList.addEventListener('click', () => {
+    listView.classList.remove('d-none');
+    gridView.classList.add('d-none');
+    btnList.classList.replace('btn-outline-primary', 'btn-primary');
+    btnGrid.classList.replace('btn-primary', 'btn-outline-primary');
+});
+
+function showLectureDetail(cls, subj, type, teacher, room, roomType, time, repaired) {
+    document.getElementById('mClass').textContent = cls;
+    document.getElementById('mSubject').textContent = subj;
+    document.getElementById('mType').textContent = type;
+    document.getElementById('mTime').textContent = time;
+    document.getElementById('mTeacher').textContent = teacher;
+    document.getElementById('mRoom').textContent = `${room} (${roomType})`;
+    document.getElementById('mOrigin').innerHTML = repaired
+        ? '<span class="srq-pill srq-pill-emerald">Approved Repair</span>'
+        : '<span class="srq-pill srq-pill-slate">Official Baseline</span>';
+}
+</script>
+{% endblock %}

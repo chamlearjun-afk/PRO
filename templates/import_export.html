@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Import &amp; Export{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <div class="text-uppercase fw-bold text-primary" style="font-size:0.72rem;letter-spacing:0.08em;">Data Exchange</div>
+    <h2 class="fw-bold mb-1" style="letter-spacing:-0.02em;">Validated CSV Import &amp; Export</h2>
+    <p class="text-muted mb-0 small">Preview and validate timetable CSV imports before creating a new version, or export official records.</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="srq-card overflow-hidden">
+            <div class="srq-card-header">
+                <h6 class="fw-bold mb-0"><i class="bi bi-file-earmark-arrow-up me-2 text-primary"></i>CSV Timetable Import</h6>
+                <span class="srq-pill srq-pill-slate">Preview Required</span>
+            </div>
+            <div class="p-4">
+                <p class="small text-muted mb-2">Required columns: <code class="font-mono">class, subject, teacher, room, start_time, end_time</code></p>
+                <textarea id="csvInput" class="form-control font-mono small mb-3" rows="6" placeholder="class,subject,teacher,room,start_time,end_time&#10;SY-A,DSA,Patil,301,10:00,11:00"></textarea>
+                <div class="d-flex gap-2">
+                    <button id="btnCsvPreview" class="btn btn-outline-primary btn-sm" {% if not is_coordinator %}disabled{% endif %}>Preview &amp; Validate CSV</button>
+                    <button id="btnCsvConfirm" class="btn btn-success btn-sm fw-semibold" disabled>Confirm Import</button>
+                </div>
+                <div id="csvPreviewOut" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="srq-card overflow-hidden">
+            <div class="srq-card-header">
+                <h6 class="fw-bold mb-0"><i class="bi bi-download me-2 text-primary"></i>Official Exports</h6>
+            </div>
+            <div class="p-4 d-grid gap-2">
+                <a href="{{ url_for('import_export.api_export_timetable') }}" class="btn btn-outline-primary">
+                    <i class="bi bi-file-earmark-spreadsheet me-2"></i>Download Active Timetable (CSV)
+                </a>
+                <a href="{{ url_for('import_export.api_export_history') }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-clock-history me-2"></i>Download Disruption History (CSV)
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const btnPrev = document.getElementById('btnCsvPreview');
+const btnConf = document.getElementById('btnCsvConfirm');
+const out = document.getElementById('csvPreviewOut');
+
+if (btnPrev) {
+    btnPrev.addEventListener('click', async () => {
+        const csv_text = document.getElementById('csvInput').value.trim();
+        const { ok, data } = await srqFetch('/api/import/preview', {
+            method: 'POST',
+            body: JSON.stringify({ csv_text })
+        });
+        if (!ok || !data.ok) {
+            btnConf.disabled = true;
+            const errMsg = data.error || (data.errors || []).map(e => `Row ${e.row_num}: ${e.errors.join('; ')}`).join('<br>');
+            out.innerHTML = `<div class="alert alert-danger small">${errMsg}</div>`;
+            return;
+        }
+        btnConf.disabled = false;
+        out.innerHTML = `<div class="alert alert-success small">Validated ${data.rows.length} row(s) with 0 errors. Click <strong>Confirm Import</strong> to create a new Timetable Version.</div>`;
+    });
+}
+if (btnConf) {
+    btnConf.addEventListener('click', async () => {
+        const csv_text = document.getElementById('csvInput').value.trim();
+        const { ok, data } = await srqFetch('/api/import/confirm', {
+            method: 'POST',
+            body: JSON.stringify({ csv_text })
+        });
+        if (ok && data.ok) {
+            window.location.href = '/timetable';
+        } else {
+            out.innerHTML = `<div class="alert alert-danger small">${data.error || 'Import failed.'}</div>`;
+        }
+    });
+}
+</script>
+{% endblock %}
